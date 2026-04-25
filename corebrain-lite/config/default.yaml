@@ -1,0 +1,10 @@
+workspace: ./workspace
+sqlite_path: ./workspace/data/corebrain.db
+pages_dir: ./workspace/brain/pages
+artifacts_dir: ./workspace/data/artifacts
+logs_dir: ./workspace/logs
+jobs_dir: ./workspace/jobs
+search:
+  enable_fts: true
+  enable_embeddings: false
+  max_results: 20

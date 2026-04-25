@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from jinja2 import Template
+
+ENTITY_TEMPLATE = Template("""---
+page_type: entity
+page_id: {{ page_id }}
+entity_id: {{ entity_id }}
+entity_type: {{ entity_type }}
+domain: {{ domain }}
+status: {{ status }}
+confidence: {{ confidence }}
+---
+
+# {{ title }}
+
+## Current Truth
+{{ summary }}
+
+## Key Facts
+{{ key_facts }}
+
+## Relationships
+{{ relationships }}
+
+## Timeline
+{{ timeline }}
+
+## Sources
+{{ sources }}
+""")

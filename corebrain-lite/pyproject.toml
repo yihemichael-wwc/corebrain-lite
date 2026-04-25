@@ -1,0 +1,23 @@
+[project]
+name = "corebrain-lite"
+version = "0.1.0"
+description = "Lightweight company-grade agent brain core"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "typer>=0.12.0",
+  "pydantic>=2.7.0",
+  "jinja2>=3.1.4",
+  "pyyaml>=6.0.1",
+]
+
+[project.scripts]
+corebrain = "corebrain.cli:app"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "-q"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
