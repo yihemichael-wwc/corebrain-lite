@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+
 import typer
 from typer.models import OptionInfo
 
@@ -10,6 +11,10 @@ from corebrain.services.entity_service import TaskService
 from corebrain.utils.jsonx import loads
 
 merge_app = typer.Typer(add_completion=False, help="Merge proposal review commands")
+
+
+def _normalize_option(value):
+    return None if isinstance(value, OptionInfo) else value
 
 
 def _load_metadata(row: dict) -> dict:
@@ -115,7 +120,7 @@ def merge_diff(
     group_index: int = None,
     json_output: bool = typer.Option(False, "--json"),
 ):
-    group_index = None if isinstance(group_index, OptionInfo) else group_index
+    group_index = _normalize_option(group_index)
     with open_runtime() as (_cfg, conn):
         repo = TaskRepository(conn)
         row = repo.get_by_id(task_id)
