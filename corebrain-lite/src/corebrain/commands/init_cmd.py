@@ -3,21 +3,18 @@ from __future__ import annotations
 from pathlib import Path
 import typer
 
-from corebrain.config import load_config
-from corebrain.db import connect
-from corebrain.services.maintenance import init_db
+from corebrain.runtime import open_runtime
 from corebrain.services.indexing import search
-from corebrain.utils.files import ensure_workspace
+from corebrain.services.maintenance import init_db
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2].parent
 
 
 def init_command():
-    cfg = load_config()
-    ensure_workspace(cfg.workspace)
-    init_db(cfg.sqlite_path, PROJECT_ROOT / "migrations")
-    typer.echo(f"Initialized workspace at {cfg.workspace}")
+    with open_runtime() as (cfg, _conn):
+        init_db(cfg.sqlite_path, PROJECT_ROOT / "migrations")
+        typer.echo(f"Initialized workspace at {cfg.workspace}")
 
 
 def search_command(query: str = typer.Argument(...), limit: int = typer.Option(20, "--limit", "-l")):
@@ -27,24 +24,21 @@ def search_command(query: str = typer.Argument(...), limit: int = typer.Option(2
 
 
 def link_command():
-    typer.echo("Use `corebrain entity link` for now")
+    typer.echo("Use `corebrain link --help` for the relation command")
 
 
 def event_command():
-    typer.echo("Use `corebrain entity event` for now")
+    typer.echo("Use `corebrain event --help` for the timeline command")
 
 
 def doctor_command():
-    cfg = load_config()
-    ensure_workspace(cfg.workspace)
-    conn = connect(cfg.sqlite_path)
-    try:
+    with open_runtime() as (cfg, conn):
         counts = {
             "entities": conn.execute("SELECT COUNT(*) FROM entities").fetchone()[0],
             "pages": conn.execute("SELECT COUNT(*) FROM pages").fetchone()[0],
             "tasks": conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0],
             "sources": conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0],
         }
-        typer.echo(str(counts))
-    finally:
-        conn.close()
+        typer.echo(f"workspace: {cfg.workspace}")
+        typer.echo(f"database: {cfg.sqlite_path}")
+        typer.echo(f"counts: {counts}")

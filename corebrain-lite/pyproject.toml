@@ -18,6 +18,12 @@ corebrain = "corebrain.cli:app"
 pythonpath = ["src"]
 addopts = "-q"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"

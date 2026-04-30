@@ -45,6 +45,72 @@ class EntityRepository:
             )
         return self.get_by_id(entity.id)
 
+    def merge_into(self, source_entity_id: str, target_entity_id: str, alias: str | None = None):
+        now = now_iso()
+        source = self.get_by_id(source_entity_id)
+        target = self.get_by_id(target_entity_id)
+        if not source or not target:
+            return None
+        before_link_count = self.conn.execute(
+            "SELECT COUNT(*) FROM entity_links WHERE from_entity_id=? OR to_entity_id=?",
+            (source_entity_id, source_entity_id),
+        ).fetchone()[0]
+        before_timeline_count = self.conn.execute(
+            "SELECT COUNT(*) FROM timeline_events WHERE entity_id=? OR related_entity_id=?",
+            (source_entity_id, source_entity_id),
+        ).fetchone()[0]
+        before_task_count = self.conn.execute(
+            "SELECT COUNT(*) FROM tasks WHERE owner_entity_id=? OR related_entity_id=?",
+            (source_entity_id, source_entity_id),
+        ).fetchone()[0]
+        before_page_count = self.conn.execute(
+            "SELECT COUNT(*) FROM pages WHERE entity_id=?",
+            (source_entity_id,),
+        ).fetchone()[0]
+        self.conn.execute(
+            "UPDATE entities SET status='archived', archived_at=?, updated_at=? WHERE id=?",
+            (now, now, source_entity_id),
+        )
+        alias_name = alias or source.get("canonical_name") or source_entity_id
+        alias_id = f"alias_{source_entity_id}_{target_entity_id}"
+        existing_alias = self.conn.execute("SELECT id FROM entity_aliases WHERE entity_id=? AND alias=? COLLATE NOCASE", (target_entity_id, alias_name)).fetchone()
+        if not existing_alias:
+            self.conn.execute(
+                "INSERT INTO entity_aliases (id, entity_id, alias, alias_type, source_id, confidence, created_at) VALUES (?, ?, ?, 'merge', ?, ?, ?)",
+                (alias_id, target_entity_id, alias_name, source_entity_id, source.get("confidence") or 0.7, now),
+            )
+        self.conn.execute("UPDATE entity_links SET from_entity_id=? WHERE from_entity_id=?", (target_entity_id, source_entity_id))
+        self.conn.execute("UPDATE entity_links SET to_entity_id=? WHERE to_entity_id=?", (target_entity_id, source_entity_id))
+        self.conn.execute("UPDATE timeline_events SET entity_id=?, related_entity_id=COALESCE(related_entity_id, ?) WHERE entity_id=? OR related_entity_id=?", (target_entity_id, source_entity_id, source_entity_id, source_entity_id))
+        self.conn.execute("UPDATE tasks SET owner_entity_id=COALESCE(owner_entity_id, ?), related_entity_id=COALESCE(related_entity_id, ?) WHERE owner_entity_id=? OR related_entity_id=?", (target_entity_id, target_entity_id, source_entity_id, source_entity_id))
+        self.conn.execute("UPDATE pages SET entity_id=?, status='archived', updated_at=? WHERE entity_id=?", (target_entity_id, now, source_entity_id))
+        self.conn.commit()
+        after_link_count = self.conn.execute(
+            "SELECT COUNT(*) FROM entity_links WHERE from_entity_id=? OR to_entity_id=?",
+            (target_entity_id, target_entity_id),
+        ).fetchone()[0]
+        after_timeline_count = self.conn.execute(
+            "SELECT COUNT(*) FROM timeline_events WHERE entity_id=? OR related_entity_id=?",
+            (target_entity_id, target_entity_id),
+        ).fetchone()[0]
+        after_task_count = self.conn.execute(
+            "SELECT COUNT(*) FROM tasks WHERE owner_entity_id=? OR related_entity_id=?",
+            (target_entity_id, target_entity_id),
+        ).fetchone()[0]
+        after_page_count = self.conn.execute(
+            "SELECT COUNT(*) FROM pages WHERE entity_id=?",
+            (target_entity_id,),
+        ).fetchone()[0]
+        return {
+            "source_entity": source_entity_id,
+            "target_entity": target_entity_id,
+            "alias": alias_name,
+            "relinked_links": max(after_link_count - before_link_count, 0),
+            "relinked_timeline_events": max(after_timeline_count - before_timeline_count, 0),
+            "relinked_tasks": max(after_task_count - before_task_count, 0),
+            "relinked_pages": max(after_page_count - before_page_count, 0),
+        }
+
     def get_by_id(self, entity_id: str):
         row = self.conn.execute("SELECT * FROM entities WHERE id=?", (entity_id,)).fetchone()
         return _row_to_dict(row)
@@ -78,22 +144,49 @@ class SourceRepository:
 
     def add(self, source):
         ts = now_iso()
-        self.conn.execute(
-            """
-            INSERT INTO sources (id, source_type, title, url, platform, author, external_ref, captured_at, imported_at, content_hash, raw_path, normalized_path, metadata_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                source.id, source.source_type, source.title, source.url, source.platform, source.author,
-                source.external_ref, source.captured_at, source.imported_at or ts, source.content_hash,
-                source.raw_path, source.normalized_path, dumps(source.metadata_json),
-            ),
-        )
+        existing = self.get_by_id(source.id)
+        if existing:
+            self.conn.execute(
+                """
+                UPDATE sources
+                SET source_type=?, title=?, url=?, platform=?, author=?, external_ref=?, captured_at=?, imported_at=?, content_hash=?, raw_path=?, normalized_path=?, metadata_json=?
+                WHERE id=?
+                """,
+                (
+                    source.source_type, source.title, source.url, source.platform, source.author,
+                    source.external_ref, source.captured_at, source.imported_at or existing.get("imported_at") or ts,
+                    source.content_hash, source.raw_path, source.normalized_path, dumps(source.metadata_json), source.id,
+                ),
+            )
+        else:
+            self.conn.execute(
+                """
+                INSERT INTO sources (id, source_type, title, url, platform, author, external_ref, captured_at, imported_at, content_hash, raw_path, normalized_path, metadata_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    source.id, source.source_type, source.title, source.url, source.platform, source.author,
+                    source.external_ref, source.captured_at, source.imported_at or ts, source.content_hash,
+                    source.raw_path, source.normalized_path, dumps(source.metadata_json),
+                ),
+            )
         return self.get_by_id(source.id)
 
     def get_by_id(self, source_id: str):
         row = self.conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
         return _row_to_dict(row)
+
+    def list(self, source_type: str | None = None, platform: str | None = None):
+        q = "SELECT * FROM sources WHERE 1=1"
+        params = []
+        if source_type:
+            q += " AND source_type=?"
+            params.append(source_type)
+        if platform:
+            q += " AND platform=?"
+            params.append(platform)
+        q += " ORDER BY COALESCE(imported_at, captured_at) DESC, id DESC"
+        return [dict(r) for r in self.conn.execute(q, params).fetchall()]
 
     def find_by_hash(self, content_hash: str):
         row = self.conn.execute("SELECT * FROM sources WHERE content_hash=?", (content_hash,)).fetchone()
@@ -248,9 +341,68 @@ class SearchRepository:
             (target_type, target_id, title, summary, body, tags),
         )
 
-    def search(self, query: str, limit: int = 20):
+    def _expand_query(self, query: str) -> str:
+        parts = [part.strip() for part in query.replace("/", " ").replace("-", " ").split() if part.strip()]
+        if not parts:
+            return query
+        if len(parts) == 1:
+            return f'"{parts[0]}" OR {parts[0]}*'
+        phrases = [f'"{query.strip()}"']
+        phrases.extend(f'"{part}"' for part in parts)
+        prefixes = [f"{part}*" for part in parts if len(part) >= 3]
+        return " OR ".join(dict.fromkeys(phrases + prefixes))
+
+    def search(self, query: str, limit: int = 20, type_order: list[str] | None = None):
+        expanded_query = self._expand_query(query)
+        order = [str(item).strip() for item in (type_order or ["entity", "source", "task", "other"]) if str(item).strip()]
+        seen: set[str] = set()
+        normalized_order: list[str] = []
+        for item in [*order, "entity", "source", "task", "other"]:
+            if item not in seen:
+                seen.add(item)
+                normalized_order.append(item)
+        type_case = "CASE si.target_type\n" + "\n".join(
+            f"                WHEN '{item}' THEN {idx}" for idx, item in enumerate(normalized_order)
+        ) + f"\n                ELSE {len(normalized_order)}\n              END"
         rows = self.conn.execute(
-            "SELECT target_type, target_id, title, summary FROM search_index WHERE search_index MATCH ? LIMIT ?",
-            (query, limit),
+            f"""
+            SELECT
+              si.target_type,
+              si.target_id,
+              si.title,
+              si.summary,
+              si.body,
+              COALESCE(
+                CASE
+                  WHEN si.target_type = 'entity' THEN p.path
+                  WHEN si.target_type = 'task' THEN p.path
+                  WHEN si.target_type = 'source' THEN p.path
+                  ELSE p.path
+                END,
+                ''
+              ) AS page_path,
+              COALESCE(p.updated_at, p.created_at, '') AS page_updated_at,
+              CASE
+                WHEN si.target_type = 'entity' THEN 'knowledge'
+                WHEN si.target_type = 'source' THEN 'evidence'
+                WHEN si.target_type = 'task' THEN 'action'
+                ELSE 'other'
+              END AS result_group,
+              bm25(search_index) AS search_score
+            FROM search_index si
+            LEFT JOIN pages p
+              ON (si.target_type = 'entity' AND p.page_type = 'entity' AND p.entity_id = si.target_id)
+              OR (si.target_type = 'task' AND p.page_type = 'task' AND p.id = 'pag_' || si.target_id)
+              OR (si.target_type = 'source' AND p.page_type = 'source' AND p.id = 'src_' || si.target_id)
+            WHERE search_index MATCH ?
+            ORDER BY
+              bm25(search_index) ASC,
+              COALESCE(p.updated_at, p.created_at, '') DESC,
+              {type_case},
+              length(si.title) ASC,
+              si.title COLLATE NOCASE ASC
+            LIMIT ?
+            """,
+            (expanded_query, limit),
         ).fetchall()
         return [dict(r) for r in rows]

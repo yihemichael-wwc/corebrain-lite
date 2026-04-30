@@ -8,3 +8,17 @@ search:
   enable_fts: true
   enable_embeddings: false
   max_results: 20
+  result_type_order:
+    - entity
+    - source
+    - task
+    - other
+task_import:
+  min_score: 2
+message_task_import:
+  min_score: 2
+entity_import:
+  min_confidence: 0.6
+import_links:
+  mentions_weight: 0.6
+  mentions_confidence: 0.72

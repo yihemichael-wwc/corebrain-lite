@@ -3,18 +3,19 @@ from __future__ import annotations
 from pathlib import Path
 import sqlite3
 
-from corebrain.config import load_config
-from corebrain.db import connect
-from corebrain.utils.files import ensure_workspace
+from corebrain.runtime import open_brain_runtime
+from corebrain.utils.markdown import read_text_file
 
 
 def apply_sql_file(conn: sqlite3.Connection, path: Path) -> None:
-    sql = path.read_text(encoding="utf-8")
+    sql = read_text_file(path)
     if sql.strip():
         conn.executescript(sql)
 
 
 def init_db(db_path: Path, migrations_dir: Path) -> None:
+    from corebrain.db import connect
+
     conn = connect(db_path)
     try:
         for migration in sorted(migrations_dir.glob("*.sql")):
@@ -25,7 +26,6 @@ def init_db(db_path: Path, migrations_dir: Path) -> None:
 
 
 def load_default_workspace():
-    cfg = load_config()
-    ensure_workspace(cfg.workspace)
-    init_db(cfg.sqlite_path, Path("migrations"))
-    return cfg
+    with open_brain_runtime() as (cfg, _conn):
+        init_db(cfg.sqlite_path, Path("migrations"))
+        return cfg

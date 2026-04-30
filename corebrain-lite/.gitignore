@@ -11,10 +11,17 @@ build/
 .venv/
 venv/
 
-# Local data
+# Local data & runtime artifacts
 workspace/data/*.db
 workspace/data/*.sqlite
 workspace/logs/
+workspace/brain/pages/
+workspace/brain/reports/
+src/workspace/
+
+# Import helper scripts (run locally, not versioned)
+scripts/import_*.sh
+scripts/run_dream_cycle.sh
 
 # OS
 .DS_Store

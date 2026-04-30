@@ -2,9 +2,14 @@ from __future__ import annotations
 
 import typer
 
+from typing import Annotated, Optional
+
 from corebrain.models import EntityLink
 from corebrain.services.ingest import add_link
 from corebrain.utils.time import now_iso
+
+
+SourceIdOpt = Annotated[Optional[str], typer.Option("--source")]
 
 
 def link_command(
@@ -12,7 +17,7 @@ def link_command(
     from_entity_id: str = typer.Option(..., "--from"),
     relation_type: str = typer.Option(..., "--type"),
     to_entity_id: str = typer.Option(..., "--to"),
-    source_id: str = typer.Option(None, "--source"),
+    source_id: SourceIdOpt = None,
     confidence: float = typer.Option(0.7, "--confidence"),
 ):
     result = add_link(
