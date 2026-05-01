@@ -1,27 +1,48 @@
-# Byte-compiled / distribution
+# Environment and secrets
+.env
+.env.local
+*.env
+secrets/
+credentials/
+
+# Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.egg-info/
-dist/
+*.py[cod]
+*.so
+.Python
 build/
+dist/
+*.egg-info/
+.eggs/
 
-# Virtualenv
-.venv/
-venv/
+# Databases
+*.db
+*.sqlite
+*.sqlite3
 
-# Local data & runtime artifacts
-workspace/data/*.db
-workspace/data/*.sqlite
-workspace/logs/
-workspace/brain/pages/
-workspace/brain/reports/
-src/workspace/
-
-# Import helper scripts (run locally, not versioned)
-scripts/import_*.sh
-scripts/run_dream_cycle.sh
+# IDE
+.vscode/
+.idea/
 
 # OS
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Agent framework files (should not be in open-source repo)
+memory/
+.openclaw/
+AGENTS.md
+SOUL.md
+USER.md
+MEMORY.md
+TOOLS.md
+IDENTITY.md
+HEARTBEAT.md
+AGENT_DIRECTORY.md
+COLLABORATION_PROTOCOL.md
+COORDINATION.md
+DREAMS.md

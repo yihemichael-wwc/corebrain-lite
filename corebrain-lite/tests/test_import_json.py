@@ -116,9 +116,9 @@ def test_import_json_directory_apply(tmp_path, monkeypatch):
         json.dumps({
             "type": "conversation",
             "title": "Buyer Chat",
-            "chat_id": "telegram:7071591483",
+            "chat_id": "telegram:1111111111",
             "message_id": "3695",
-            "sender": {"id": "7071591483", "name": "Wang Weichao", "label": "Wang Weichao (7071591483)"},
+            "sender": {"id": "1111111111", "name": "Test User", "label": "Test User (1111111111)"},
             "participants": ["Wang Weichao", "ACME Seafood"],
             "messages": [
                 {"id": "m1", "sender": "Wang Weichao", "text": "We need to follow up with ACME Seafood tomorrow.", "timestamp": "2026-04-28T00:09:00Z"},
@@ -150,8 +150,8 @@ def test_import_json_directory_apply(tmp_path, monkeypatch):
         assert 'candidate_source' in entity_meta
         assert 'candidate_confidence' in entity_meta
         source = conn.execute("SELECT metadata_json FROM sources LIMIT 1").fetchone()[0]
-        assert 'telegram:7071591483' in source
-        assert 'Wang Weichao' in source
+        assert 'telegram:1111111111' in source
+        assert 'Test User' in source
         assert 'messages' in source
         assert 'planned_message_excerpts' not in source
         message_task = conn.execute("SELECT id FROM tasks WHERE metadata_json LIKE '%\"candidate_type\": \"message_task\"%' ORDER BY id LIMIT 1").fetchone()
@@ -181,9 +181,9 @@ def test_import_json_directory_dry_run_with_messages(tmp_path, monkeypatch):
         json.dumps({
             "type": "conversation",
             "title": "Buyer Chat",
-            "chat_id": "telegram:7071591483",
+            "chat_id": "telegram:1111111111",
             "message_id": "3695",
-            "sender": {"id": "7071591483", "name": "Wang Weichao", "label": "Wang Weichao (7071591483)"},
+            "sender": {"id": "1111111111", "name": "Test User", "label": "Test User (1111111111)"},
             "participants": ["Wang Weichao", "ACME Seafood"],
             "messages": [
                 {"id": "m1", "sender": "Wang Weichao", "text": "We need to follow up with ACME Seafood tomorrow.", "timestamp": "2026-04-28T00:09:00Z"},
